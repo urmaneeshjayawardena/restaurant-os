@@ -16,8 +16,8 @@ screen straight away, and the bill is ready when the table asks for it.
 
 ## Status
 
-Early days. Right now it's the core table, order and billing logic, with the API and
-screens coming next. See [BACKLOG.md](BACKLOG.md) for what's planned.
+Early days. Right now it's the core table, order and billing logic with SQLite
+storage and the start of an HTTP API, with endpoints and screens coming next. See [BACKLOG.md](BACKLOG.md) for what's planned.
 
 ## Running the tests
 
@@ -87,6 +87,21 @@ To try it with some data, `npm run seed` creates `restaurant.db` (or the file
 you name, as in `npm run seed -- cafe.db`) with a small Sri Lankan sample menu
 and eight tables, each with its own QR token. It only adds what is missing, so
 running it again never changes prices you've edited or reissues table tokens.
+
+## HTTP API
+
+`npm start` serves the API on port 3000 (or `PORT`) using `restaurant.db`, or
+the file you name, as in `npm start -- cafe.db`. Right now it only answers
+`GET /health`, which returns `{ "ok": true }` while the database is readable.
+
+Routes are plain handlers keyed like `'GET /tables/:token/menu'`, built on
+`node:http` with no framework. A handler gets the decoded path `params` and
+the parsed JSON `body`, and returns `{ status, body }`. Every error comes back
+as JSON in the form `{ "error": { "message": "..." } }`: unknown paths are a
+404, the wrong method a 405 with an `Allow` header, bad JSON a 400, a body that
+isn't JSON a 415, and anything over 16 KB a 413. Throwing an `HttpError` from a
+handler picks the status and message; any other error is logged and the guest
+only sees a 500 with a generic message.
 
 ## Money
 
