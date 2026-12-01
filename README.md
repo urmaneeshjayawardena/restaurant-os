@@ -17,7 +17,8 @@ screen straight away, and the bill is ready when the table asks for it.
 ## Status
 
 Early days. Right now it's the core table, order and billing logic with SQLite
-storage and the start of an HTTP API, with endpoints and screens coming next. See [BACKLOG.md](BACKLOG.md) for what's planned.
+storage and an HTTP API that serves each table's menu, with ordering endpoints
+and screens coming next. See [BACKLOG.md](BACKLOG.md) for what's planned.
 
 ## Running the tests
 
@@ -91,8 +92,24 @@ running it again never changes prices you've edited or reissues table tokens.
 ## HTTP API
 
 `npm start` serves the API on port 3000 (or `PORT`) using `restaurant.db`, or
-the file you name, as in `npm start -- cafe.db`. Right now it only answers
-`GET /health`, which returns `{ "ok": true }` while the database is readable.
+the file you name, as in `npm start -- cafe.db`. `GET /health` returns
+`{ "ok": true }` while the database is readable.
+
+`GET /tables/:token/menu` is what a guest's phone loads after scanning a QR
+code. It returns the table's number and label and the items that aren't sold
+out, grouped by category:
+
+```json
+{
+  "table": { "number": 3, "label": "Window" },
+  "categories": [
+    { "name": "drinks", "items": [{ "id": "tea", "name": "Plain tea", "priceCents": 150 }] }
+  ]
+}
+```
+
+An unknown or rotated token gets a 404 with the message `unknown table`, the
+same for every bad token, and the token itself is never sent back.
 
 Routes are plain handlers keyed like `'GET /tables/:token/menu'`, built on
 `node:http` with no framework. A handler gets the decoded path `params` and
