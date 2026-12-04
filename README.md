@@ -17,8 +17,8 @@ screen straight away, and the bill is ready when the table asks for it.
 ## Status
 
 Early days. Right now it's the core table, order and billing logic with SQLite
-storage and an HTTP API that serves each table's menu, with ordering endpoints
-and screens coming next. See [BACKLOG.md](BACKLOG.md) for what's planned.
+storage and an HTTP API where guests load their table's menu and place orders, with
+more endpoints and screens coming next. See [BACKLOG.md](BACKLOG.md) for what's planned.
 
 ## Running the tests
 
@@ -110,6 +110,20 @@ out, grouped by category:
 
 An unknown or rotated token gets a 404 with the message `unknown table`, the
 same for every bad token, and the token itself is never sent back.
+
+`POST /tables/:token/orders` places an order for that table. The body lists
+menu item ids with an optional quantity (default 1) and note:
+
+```json
+{ "items": [{ "itemId": "tea", "quantity": 2 }, { "itemId": "kottu", "note": "extra spicy" }] }
+```
+
+Prices always come from the menu, so anything else in the request is ignored.
+The reply is a 201 with the saved order: its `id`, `status`, `placedAt`, the
+lines as stored and the `subtotalCents`. An empty or malformed list, an
+unknown item, a quantity outside 1 to 20, more than 30 lines or a bad note is a
+400, and a sold out item is a 409 naming the dish. A refused order saves
+nothing.
 
 Routes are plain handlers keyed like `'GET /tables/:token/menu'`, built on
 `node:http` with no framework. A handler gets the decoded path `params` and

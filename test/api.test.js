@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createApi } from '../src/api.js';
+import { MAX_LINE_QUANTITY, MAX_ORDER_LINES, createApi } from '../src/api.js';
 import { openDatabase } from '../src/db.js';
 import { createMenuRepository } from '../src/menu-repository.js';
+import { createOrderRepository } from '../src/order-repository.js';
 import { generateTableToken } from '../src/table.js';
 import { createTableRepository } from '../src/table-repository.js';
 
@@ -109,4 +110,99 @@ test('a menu with nothing available still answers with an empty list', async (t)
   const body = await (await fetch(`${base}/tables/${table.token}/menu`)).json();
 
   assert.deepEqual(body, { table: { number: 1, label: 'Table 1' }, categories: [] });
+});
+
+async function placeOrder(base, token, body) {
+  return fetch(`${base}/tables/${token}/orders`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+test('a guest places an order for their table at menu prices', async (t) => {
+  const { db, table } = seededDatabase();
+  const base = await listen(t, db);
+
+  const response = await placeOrder(base, table.token, {
+    items: [
+      { itemId: 'tea', quantity: 2 },
+      { itemId: 'kottu', note: '  extra   spicy ' },
+      { itemId: 'tea', quantity: 1, priceCents: 1 },
+    ],
+  });
+
+  assert.equal(response.status, 201);
+  const { order } = await response.json();
+  assert.equal(typeof order.id, 'number');
+  assert.equal(order.status, 'placed');
+  assert.match(order.placedAt, /^\d{4}-\d{2}-\d{2}T/);
+  assert.deepEqual(order.lines, [
+    { itemId: 'tea', name: 'Plain tea', unitPriceCents: 150, quantity: 3, note: '' },
+    { itemId: 'kottu', name: 'Chicken kottu', unitPriceCents: 1200, quantity: 1, note: 'extra spicy' },
+  ]);
+  assert.equal(order.subtotalCents, 1650);
+
+  const [saved] = createOrderRepository(db).unpaidForTable(3);
+  assert.equal(saved.id, order.id);
+  assert.deepEqual(saved.lines, order.lines);
+});
+
+test('an order needs a known table token', async (t) => {
+  const { db } = seededDatabase();
+  const base = await listen(t, db);
+
+  const response = await placeOrder(base, generateTableToken(), { items: [{ itemId: 'tea' }] });
+
+  assert.equal(response.status, 404);
+  assert.deepEqual(createOrderRepository(db).unpaidForTable(3), []);
+});
+
+test('a sold out item is refused with a 409 and nothing is saved', async (t) => {
+  const { db, table } = seededDatabase();
+  const base = await listen(t, db);
+
+  const response = await placeOrder(base, table.token, {
+    items: [{ itemId: 'tea' }, { itemId: 'lamprais' }],
+  });
+
+  assert.equal(response.status, 409);
+  assert.deepEqual(await response.json(), { error: { message: 'Lamprais is sold out' } });
+  assert.deepEqual(createOrderRepository(db).unpaidForTable(3), []);
+});
+
+test('malformed orders are rejected with a 400 and nothing is saved', async (t) => {
+  const { db, table } = seededDatabase();
+  const base = await listen(t, db);
+  const tooMany = Array.from({ length: MAX_ORDER_LINES + 1 }, () => ({ itemId: 'tea' }));
+
+  const cases = [
+    [{}, 'items must be a non-empty list'],
+    [{ items: [] }, 'items must be a non-empty list'],
+    [{ items: 'tea' }, 'items must be a non-empty list'],
+    [{ items: tooMany }, `an order can have at most ${MAX_ORDER_LINES} lines`],
+    [{ items: [null] }, 'unknown menu item'],
+    [{ items: [{ itemId: 'pizza' }] }, 'unknown menu item'],
+    [{ items: [{ itemId: 'tea', quantity: 0 }] }, 'quantity must be a whole number from 1 to 20'],
+    [{ items: [{ itemId: 'tea', quantity: 1.5 }] }, 'quantity must be a whole number from 1 to 20'],
+    [{ items: [{ itemId: 'tea', quantity: MAX_LINE_QUANTITY + 1 }] }, 'quantity must be a whole number from 1 to 20'],
+    [{ items: [{ itemId: 'tea', note: 'x'.repeat(141) }] }, 'note is longer than 140 characters'],
+    [{ items: [{ itemId: 'tea', note: 5 }] }, 'invalid note: 5'],
+  ];
+
+  for (const [body, message] of cases) {
+    const response = await placeOrder(base, table.token, body);
+    assert.equal(response.status, 400, JSON.stringify(body).slice(0, 80));
+    assert.deepEqual(await response.json(), { error: { message } });
+  }
+  assert.deepEqual(createOrderRepository(db).unpaidForTable(3), []);
+});
+
+test('placing an order without a body is a 400', async (t) => {
+  const { db, table } = seededDatabase();
+  const base = await listen(t, db);
+
+  const response = await fetch(`${base}/tables/${table.token}/orders`, { method: 'POST' });
+
+  assert.equal(response.status, 400);
 });
