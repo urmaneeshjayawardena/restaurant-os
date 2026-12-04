@@ -21,10 +21,10 @@ Worked through roughly top to bottom, one item at a time.
 
 ## API
 - [x] HTTP server and JSON error handling
-- [ ] Public menu endpoint for a table token
-- [ ] Place an order from a table token
-- [ ] Order status endpoint for guests
-- [ ] Kitchen queue endpoint
+- [x] Public menu endpoint for a table token
+- [x] Place an order from a table token
+- [x] Order status endpoint for guests
+- [x] Kitchen queue endpoint
 - [ ] Input validation and rate limiting on guest endpoints
 
 ## Guest screens (phone first)

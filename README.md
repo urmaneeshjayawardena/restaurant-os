@@ -17,7 +17,8 @@ screen straight away, and the bill is ready when the table asks for it.
 ## Status
 
 Early days. Right now it's the core table, order and billing logic with SQLite
-storage and the start of an HTTP API, with endpoints and screens coming next. See [BACKLOG.md](BACKLOG.md) for what's planned.
+storage and an HTTP API where guests load their table's menu and place orders, with
+more endpoints and screens coming next. See [BACKLOG.md](BACKLOG.md) for what's planned.
 
 ## Running the tests
 
@@ -79,9 +80,10 @@ stops working.
 `createOrderRepository(db)` stores orders with their lines. `save` inserts an
 order without an id and returns it with its new `id` and `createdAt`, or
 updates the status and lines of one that has an id, all in one transaction so
-a failed save leaves nothing half written. `get` reads one order back, and
+a failed save leaves nothing half written. `get` reads one order back,
 `unpaidForTable` returns a table's orders that aren't paid yet, oldest first,
-ready to pass to `combineOrders`.
+ready to pass to `combineOrders`, and `openOrders` returns every order the
+kitchen still has to cook or hand over.
 
 To try it with some data, `npm run seed` creates `restaurant.db` (or the file
 you name, as in `npm run seed -- cafe.db`) with a small Sri Lankan sample menu
@@ -91,8 +93,48 @@ running it again never changes prices you've edited or reissues table tokens.
 ## HTTP API
 
 `npm start` serves the API on port 3000 (or `PORT`) using `restaurant.db`, or
-the file you name, as in `npm start -- cafe.db`. Right now it only answers
-`GET /health`, which returns `{ "ok": true }` while the database is readable.
+the file you name, as in `npm start -- cafe.db`. `GET /health` returns
+`{ "ok": true }` while the database is readable.
+
+`GET /tables/:token/menu` is what a guest's phone loads after scanning a QR
+code. It returns the table's number and label and the items that aren't sold
+out, grouped by category:
+
+```json
+{
+  "table": { "number": 3, "label": "Window" },
+  "categories": [
+    { "name": "drinks", "items": [{ "id": "tea", "name": "Plain tea", "priceCents": 150 }] }
+  ]
+}
+```
+
+An unknown or rotated token gets a 404 with the message `unknown table`, the
+same for every bad token, and the token itself is never sent back.
+
+`POST /tables/:token/orders` places an order for that table. The body lists
+menu item ids with an optional quantity (default 1) and note:
+
+```json
+{ "items": [{ "itemId": "tea", "quantity": 2 }, { "itemId": "kottu", "note": "extra spicy" }] }
+```
+
+Prices always come from the menu, so anything else in the request is ignored.
+The reply is a 201 with the saved order: its `id`, `status`, `placedAt`, the
+lines as stored and the `subtotalCents`. An empty or malformed list, an
+unknown item, a quantity outside 1 to 20, more than 30 lines or a bad note is a
+400, and a sold out item is a 409 naming the dish. A refused order saves
+nothing.
+
+`GET /tables/:token/orders/:id` returns the same view of the order so a
+guest's phone can follow it from placed to served. It only answers through
+the token of the table that placed the order: any other table, or an id that
+doesn't exist, gets a 404 with the message `unknown order`.
+
+`GET /kitchen/orders` is the kitchen's queue: every order that is placed,
+preparing or ready, oldest first, with the table number and each line's name,
+quantity and note but no prices. There are no staff logins yet, so keep this
+endpoint on the restaurant's own network for now.
 
 Routes are plain handlers keyed like `'GET /tables/:token/menu'`, built on
 `node:http` with no framework. A handler gets the decoded path `params` and
