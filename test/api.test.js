@@ -4,6 +4,7 @@ import { MAX_LINE_QUANTITY, MAX_ORDER_LINES, createApi } from '../src/api.js';
 import { openDatabase } from '../src/db.js';
 import { createMenuRepository } from '../src/menu-repository.js';
 import { createOrderRepository } from '../src/order-repository.js';
+import { advanceStatus } from '../src/order.js';
 import { generateTableToken } from '../src/table.js';
 import { createTableRepository } from '../src/table-repository.js';
 
@@ -205,4 +206,48 @@ test('placing an order without a body is a 400', async (t) => {
   const response = await fetch(`${base}/tables/${table.token}/orders`, { method: 'POST' });
 
   assert.equal(response.status, 400);
+});
+
+test('a guest can follow their order as the kitchen moves it along', async (t) => {
+  const { db, table } = seededDatabase();
+  const base = await listen(t, db);
+  const placed = (await (await placeOrder(base, table.token, { items: [{ itemId: 'tea' }] })).json()).order;
+
+  const orders = createOrderRepository(db);
+  orders.save(advanceStatus(orders.get(placed.id)));
+  const response = await fetch(`${base}/tables/${table.token}/orders/${placed.id}`);
+
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).order, { ...placed, status: 'preparing' });
+});
+
+test('order status is only visible through the table that placed it', async (t) => {
+  const { db, table } = seededDatabase();
+  const other = createTableRepository(db).save({ number: 4 });
+  const base = await listen(t, db);
+  const { order } = await (await placeOrder(base, table.token, { items: [{ itemId: 'tea' }] })).json();
+
+  for (const path of [
+    `/tables/${other.token}/orders/${order.id}`,
+    `/tables/${table.token}/orders/${order.id + 1}`,
+    `/tables/${table.token}/orders/0`,
+    `/tables/${table.token}/orders/01`,
+    `/tables/${table.token}/orders/abc`,
+    `/tables/${table.token}/orders/99999999999999999999`,
+  ]) {
+    const response = await fetch(`${base}${path}`);
+    assert.equal(response.status, 404, path);
+    assert.deepEqual(await response.json(), { error: { message: 'unknown order' } });
+  }
+});
+
+test('order status needs a known table token', async (t) => {
+  const { db, table } = seededDatabase();
+  const base = await listen(t, db);
+  const { order } = await (await placeOrder(base, table.token, { items: [{ itemId: 'tea' }] })).json();
+
+  const response = await fetch(`${base}/tables/${generateTableToken()}/orders/${order.id}`);
+
+  assert.equal(response.status, 404);
+  assert.deepEqual(await response.json(), { error: { message: 'unknown table' } });
 });

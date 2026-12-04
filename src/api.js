@@ -10,6 +10,8 @@ import { createTableRepository } from './table-repository.js';
 export const MAX_ORDER_LINES = 30;
 export const MAX_LINE_QUANTITY = 20;
 
+const ORDER_ID = /^[1-9]\d{0,14}$/;
+
 export function createApi(db, options) {
   const ping = db.prepare('SELECT 1');
   const menu = createMenuRepository(db);
@@ -44,6 +46,15 @@ export function createApi(db, options) {
         const table = tableForToken(params.token);
         const order = orders.save(buildOrder(table.number, body, menu.loadMenu()));
         return { status: 201, body: { order: guestView(order) } };
+      },
+
+      'GET /tables/:token/orders/:id': ({ params }) => {
+        const table = tableForToken(params.token);
+        const order = ORDER_ID.test(params.id) ? orders.get(Number(params.id)) : undefined;
+        // Another table's order gets the same 404 as a missing one, so order
+        // ids can't be probed by walking through numbers.
+        if (order?.tableNumber !== table.number) throw new HttpError(404, 'unknown order');
+        return { body: { order: guestView(order) } };
       },
     },
     options,

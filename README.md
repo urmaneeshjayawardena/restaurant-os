@@ -125,6 +125,11 @@ unknown item, a quantity outside 1 to 20, more than 30 lines or a bad note is a
 400, and a sold out item is a 409 naming the dish. A refused order saves
 nothing.
 
+`GET /tables/:token/orders/:id` returns the same view of the order so a
+guest's phone can follow it from placed to served. It only answers through
+the token of the table that placed the order: any other table, or an id that
+doesn't exist, gets a 404 with the message `unknown order`.
+
 Routes are plain handlers keyed like `'GET /tables/:token/menu'`, built on
 `node:http` with no framework. A handler gets the decoded path `params` and
 the parsed JSON `body`, and returns `{ status, body }`. Every error comes back
