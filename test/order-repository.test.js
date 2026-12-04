@@ -106,3 +106,21 @@ test('unpaid orders combine into one bill', () => {
 
   assert.equal(bill.totalCents, 3 * 15000 + 95000);
 });
+
+test('open orders are the ones still with the kitchen, oldest first', () => {
+  const { orders } = setup();
+  const first = orders.save(teaAndRice(2));
+  const served = orders.save(teaAndRice(1));
+  const second = orders.save(teaAndRice(1));
+  let done = served;
+  for (const _ of ['preparing', 'ready', 'served']) done = orders.save(advanceStatus(done));
+  const cooking = orders.save(advanceStatus(first));
+
+  assert.deepEqual(
+    orders.openOrders().map(({ id, status }) => ({ id, status })),
+    [
+      { id: cooking.id, status: 'preparing' },
+      { id: second.id, status: 'placed' },
+    ],
+  );
+});

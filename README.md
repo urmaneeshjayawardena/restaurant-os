@@ -80,9 +80,10 @@ stops working.
 `createOrderRepository(db)` stores orders with their lines. `save` inserts an
 order without an id and returns it with its new `id` and `createdAt`, or
 updates the status and lines of one that has an id, all in one transaction so
-a failed save leaves nothing half written. `get` reads one order back, and
+a failed save leaves nothing half written. `get` reads one order back,
 `unpaidForTable` returns a table's orders that aren't paid yet, oldest first,
-ready to pass to `combineOrders`.
+ready to pass to `combineOrders`, and `openOrders` returns every order the
+kitchen still has to cook or hand over.
 
 To try it with some data, `npm run seed` creates `restaurant.db` (or the file
 you name, as in `npm run seed -- cafe.db`) with a small Sri Lankan sample menu
@@ -129,6 +130,11 @@ nothing.
 guest's phone can follow it from placed to served. It only answers through
 the token of the table that placed the order: any other table, or an id that
 doesn't exist, gets a 404 with the message `unknown order`.
+
+`GET /kitchen/orders` is the kitchen's queue: every order that is placed,
+preparing or ready, oldest first, with the table number and each line's name,
+quantity and note but no prices. There are no staff logins yet, so keep this
+endpoint on the restaurant's own network for now.
 
 Routes are plain handlers keyed like `'GET /tables/:token/menu'`, built on
 `node:http` with no framework. A handler gets the decoded path `params` and

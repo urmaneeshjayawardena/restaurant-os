@@ -251,3 +251,42 @@ test('order status needs a known table token', async (t) => {
   assert.equal(response.status, 404);
   assert.deepEqual(await response.json(), { error: { message: 'unknown table' } });
 });
+
+test('the kitchen queue lists open orders oldest first without prices', async (t) => {
+  const { db, table } = seededDatabase();
+  const patio = createTableRepository(db).save({ number: 7 });
+  const base = await listen(t, db);
+  const first = (await (await placeOrder(base, patio.token, { items: [{ itemId: 'kottu', note: 'no egg' }] })).json()).order;
+  const second = (await (await placeOrder(base, table.token, { items: [{ itemId: 'tea', quantity: 2 }] })).json()).order;
+  const orders = createOrderRepository(db);
+  let finished = orders.get((await (await placeOrder(base, table.token, { items: [{ itemId: 'coffee' }] })).json()).order.id);
+  for (const _ of ['preparing', 'ready', 'served']) finished = orders.save(advanceStatus(finished));
+
+  const response = await fetch(`${base}/kitchen/orders`);
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    orders: [
+      {
+        id: first.id,
+        table: 7,
+        status: 'placed',
+        placedAt: first.placedAt,
+        lines: [{ name: 'Chicken kottu', quantity: 1, note: 'no egg' }],
+      },
+      {
+        id: second.id,
+        table: 3,
+        status: 'placed',
+        placedAt: second.placedAt,
+        lines: [{ name: 'Plain tea', quantity: 2, note: '' }],
+      },
+    ],
+  });
+});
+
+test('an empty kitchen queue is an empty list', async (t) => {
+  const base = await listen(t, openDatabase());
+
+  assert.deepEqual(await (await fetch(`${base}/kitchen/orders`)).json(), { orders: [] });
+});

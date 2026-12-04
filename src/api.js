@@ -56,6 +56,12 @@ export function createApi(db, options) {
         if (order?.tableNumber !== table.number) throw new HttpError(404, 'unknown order');
         return { body: { order: guestView(order) } };
       },
+
+      // Not behind a login yet: staff accounts are still on the backlog, so
+      // this should only be reachable on the restaurant's own network.
+      'GET /kitchen/orders': () => ({
+        body: { orders: orders.openOrders().map(kitchenView) },
+      }),
     },
     options,
   );
@@ -112,5 +118,16 @@ function guestView(order) {
     placedAt: order.createdAt,
     lines: order.lines,
     subtotalCents: calculateBill(order).subtotalCents,
+  };
+}
+
+// The kitchen needs what to cook and where it goes, not prices.
+function kitchenView(order) {
+  return {
+    id: order.id,
+    table: order.tableNumber,
+    status: order.status,
+    placedAt: order.createdAt,
+    lines: order.lines.map(({ name, quantity, note }) => ({ name, quantity, note })),
   };
 }

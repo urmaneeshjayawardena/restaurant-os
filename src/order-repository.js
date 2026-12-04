@@ -15,6 +15,9 @@ export function createOrderRepository(db) {
   const selectUnpaidForTable = db.prepare(
     "SELECT * FROM orders WHERE table_number = ? AND status != 'paid' ORDER BY id",
   );
+  const selectOpen = db.prepare(
+    "SELECT * FROM orders WHERE status IN ('placed', 'preparing', 'ready') ORDER BY id",
+  );
   const selectLines = db.prepare('SELECT * FROM order_lines WHERE order_id = ? ORDER BY rowid');
 
   function get(id) {
@@ -62,6 +65,11 @@ export function createOrderRepository(db) {
     // The orders still to be billed for a table, oldest first, ready for combineOrders.
     unpaidForTable(tableNumber) {
       return selectUnpaidForTable.all(tableNumber).map(toOrder);
+    },
+
+    // Orders the kitchen still has to cook or hand over, oldest first.
+    openOrders() {
+      return selectOpen.all().map(toOrder);
     },
   };
 }
