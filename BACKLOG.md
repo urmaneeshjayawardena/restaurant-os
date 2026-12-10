@@ -42,7 +42,7 @@ Worked through roughly top to bottom, one item at a time.
 
 ## Reports
 - [x] Daily sales summary
-- [ ] Best-selling items
+- [x] Best-selling items
 - [ ] CSV export of a day's orders
 
 ## Later

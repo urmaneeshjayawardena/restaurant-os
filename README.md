@@ -132,6 +132,10 @@ still open, items sold, sales and the average order. Sales are counted before
 service charge and tax, which are rounded once per bill and so can't be added
 up order by order.
 
+`bestSellers(orders, { limit })` ranks the dishes on paid orders by quantity
+sold, then by sales, then by name, and keeps the top ten unless told
+otherwise. A dish renamed during the day stays one row under its newest name.
+
 ## Money
 
 All prices are stored as whole cents so totals never pick up floating point

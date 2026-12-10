@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dailySummary, localDayRange } from '../src/reports.js';
+import { bestSellers, dailySummary, localDayRange } from '../src/reports.js';
 
 function order(status, lines) {
   return { tableNumber: 1, status, lines };
@@ -61,4 +61,42 @@ test('the average order is rounded to whole cents', () => {
   const summary = dailySummary([order('paid', [tea(1)]), order('paid', [tea(1)]), order('paid', [kottu(1)])]);
 
   assert.equal(summary.averageOrderCents, 500);
+});
+
+test('best sellers are ranked by quantity sold on paid orders', () => {
+  const ranking = bestSellers([
+    order('paid', [tea(2), kottu(1)]),
+    order('paid', [tea(3)]),
+    order('served', [kottu(10)]),
+  ]);
+
+  assert.deepEqual(ranking, [
+    { itemId: 'tea', name: 'Tea', quantity: 5, salesCents: 750 },
+    { itemId: 'kottu', name: 'Kottu', quantity: 1, salesCents: 1200 },
+  ]);
+});
+
+test('ties are broken by sales, then by name', () => {
+  const roti = { itemId: 'roti', name: 'Roti', unitPriceCents: 150, quantity: 2, note: '' };
+  const ranking = bestSellers([order('paid', [tea(2), roti, kottu(2)])]);
+
+  assert.deepEqual(ranking.map((row) => row.itemId), ['kottu', 'roti', 'tea']);
+});
+
+test('a dish renamed during the day stays one row under its newest name', () => {
+  const renamed = { ...tea(1), name: 'Plain tea', unitPriceCents: 200 };
+  const [row] = bestSellers([order('paid', [tea(1)]), order('paid', [renamed])]);
+
+  assert.deepEqual(row, { itemId: 'tea', name: 'Plain tea', quantity: 2, salesCents: 350 });
+});
+
+test('the ranking is cut to the limit', () => {
+  const ranking = bestSellers([order('paid', [tea(2), kottu(1)])], { limit: 1 });
+
+  assert.deepEqual(ranking.map((row) => row.itemId), ['tea']);
+  assert.throws(() => bestSellers([], { limit: 0 }), /invalid limit/);
+});
+
+test('no paid orders means no best sellers', () => {
+  assert.deepEqual(bestSellers([order('ready', [tea(1)])]), []);
 });

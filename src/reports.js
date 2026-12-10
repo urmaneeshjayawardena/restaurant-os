@@ -35,3 +35,29 @@ export function dailySummary(orders) {
     averageOrderCents: paid.length === 0 ? 0 : Math.round(salesCents / paid.length),
   };
 }
+
+// Only paid orders count, matching the sales figure in the daily summary.
+// Items are grouped by id, so a dish renamed mid-day stays one row under the
+// newest name.
+export function bestSellers(orders, { limit = 10 } = {}) {
+  if (!Number.isInteger(limit) || limit < 1) throw new Error(`invalid limit: ${limit}`);
+
+  const byItem = new Map();
+  for (const order of orders) {
+    if (order.status !== 'paid') continue;
+    for (const { itemId, name, unitPriceCents, quantity } of order.lines) {
+      const row = byItem.get(itemId) ?? { itemId, quantity: 0, salesCents: 0 };
+      row.name = name;
+      row.quantity += quantity;
+      row.salesCents += unitPriceCents * quantity;
+      byItem.set(itemId, row);
+    }
+  }
+
+  return [...byItem.values()]
+    .sort(
+      (a, b) =>
+        b.quantity - a.quantity || b.salesCents - a.salesCents || a.name.localeCompare(b.name),
+    )
+    .slice(0, limit);
+}
