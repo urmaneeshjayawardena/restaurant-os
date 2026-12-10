@@ -61,3 +61,48 @@ export function bestSellers(orders, { limit = 10 } = {}) {
     )
     .slice(0, limit);
 }
+
+const CSV_COLUMNS = [
+  'order_id',
+  'table',
+  'status',
+  'placed_at',
+  'item_id',
+  'name',
+  'quantity',
+  'unit_price_cents',
+  'line_total_cents',
+  'note',
+];
+
+// One row per order line. An order with no lines still gets a row so the
+// order count in a spreadsheet matches the summary.
+export function ordersToCsv(orders) {
+  const rows = [CSV_COLUMNS];
+
+  for (const order of orders) {
+    const head = [order.id, order.tableNumber, order.status, order.createdAt];
+    if (order.lines.length === 0) rows.push([...head, '', '', '', '', '', '']);
+    for (const line of order.lines) {
+      rows.push([
+        ...head,
+        line.itemId,
+        line.name,
+        line.quantity,
+        line.unitPriceCents,
+        line.unitPriceCents * line.quantity,
+        line.note,
+      ]);
+    }
+  }
+
+  return rows.map((row) => row.map(csvField).join(',')).join('\r\n') + '\r\n';
+}
+
+// Notes are typed by guests, and a spreadsheet would run one starting with
+// "=" as a formula, so text that could start one is prefixed with a quote.
+function csvField(value) {
+  let text = String(value ?? '');
+  if (typeof value === 'string' && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+}

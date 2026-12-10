@@ -136,6 +136,11 @@ up order by order.
 sold, then by sales, then by name, and keeps the top ten unless told
 otherwise. A dish renamed during the day stays one row under its newest name.
 
+`ordersToCsv(orders)` exports orders with one row per line, ready for a
+spreadsheet or an accountant. Fields with commas, quotes or line breaks are
+quoted, and text that a spreadsheet would run as a formula, such as a guest
+note starting with `=`, is prefixed with `'` so it stays plain text.
+
 ## Money
 
 All prices are stored as whole cents so totals never pick up floating point

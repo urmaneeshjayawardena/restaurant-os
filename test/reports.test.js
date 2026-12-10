@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bestSellers, dailySummary, localDayRange } from '../src/reports.js';
+import { bestSellers, dailySummary, localDayRange, ordersToCsv } from '../src/reports.js';
 
 function order(status, lines) {
   return { tableNumber: 1, status, lines };
@@ -99,4 +99,45 @@ test('the ranking is cut to the limit', () => {
 
 test('no paid orders means no best sellers', () => {
   assert.deepEqual(bestSellers([order('ready', [tea(1)])]), []);
+});
+
+test('orders export to CSV with one row per line', () => {
+  const csv = ordersToCsv([
+    { id: 7, tableNumber: 3, status: 'paid', createdAt: '2026-12-10T08:15:00.000Z', lines: [tea(2), kottu(1)] },
+  ]);
+
+  assert.equal(
+    csv,
+    'order_id,table,status,placed_at,item_id,name,quantity,unit_price_cents,line_total_cents,note\r\n' +
+      '7,3,paid,2026-12-10T08:15:00.000Z,tea,Tea,2,150,300,\r\n' +
+      '7,3,paid,2026-12-10T08:15:00.000Z,kottu,Kottu,1,1200,1200,\r\n',
+  );
+});
+
+test('an order without lines still gets a row', () => {
+  const csv = ordersToCsv([{ id: 1, tableNumber: 2, status: 'placed', createdAt: 'x', lines: [] }]);
+
+  assert.equal(csv.split('\r\n')[1], '1,2,placed,x,,,,,,');
+});
+
+test('CSV fields with commas, quotes or line breaks are quoted', () => {
+  const note = 'no onions, "mild"\nplease';
+  const csv = ordersToCsv([
+    { id: 1, tableNumber: 1, status: 'paid', createdAt: 'x', lines: [{ ...tea(1), note }] },
+  ]);
+
+  assert.ok(csv.endsWith(',"no onions, ""mild""\nplease"\r\n'));
+});
+
+test('guest text that a spreadsheet would run as a formula is defused', () => {
+  for (const note of ['=HYPERLINK("http://example.com")', '+1', '-1', '@SUM(A1)']) {
+    const csv = ordersToCsv([{ id: 1, tableNumber: 1, status: 'paid', createdAt: 'x', lines: [{ ...tea(1), note }] }]);
+    const lastField = csv.trimEnd().split('\n').at(-1).split(',150,150,')[1];
+
+    assert.ok(lastField.replace(/^"/, '').startsWith(`'${note[0]}`), note);
+  }
+});
+
+test('an empty day exports just the header', () => {
+  assert.equal(ordersToCsv([]).split('\r\n').length, 2);
 });
