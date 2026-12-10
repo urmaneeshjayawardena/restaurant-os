@@ -41,7 +41,7 @@ Worked through roughly top to bottom, one item at a time.
 - [ ] Menu admin page
 
 ## Reports
-- [ ] Daily sales summary
+- [x] Daily sales summary
 - [ ] Best-selling items
 - [ ] CSV export of a day's orders
 
