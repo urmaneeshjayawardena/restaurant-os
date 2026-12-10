@@ -41,9 +41,9 @@ Worked through roughly top to bottom, one item at a time.
 - [ ] Menu admin page
 
 ## Reports
-- [ ] Daily sales summary
-- [ ] Best-selling items
-- [ ] CSV export of a day's orders
+- [x] Daily sales summary
+- [x] Best-selling items
+- [x] CSV export of a day's orders
 
 ## Later
 - [ ] Sinhala and Tamil menu translations

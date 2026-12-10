@@ -120,6 +120,36 @@ isn't JSON a 415, and anything over 16 KB a 413. Throwing an `HttpError` from a
 handler picks the status and message; any other error is logged and the guest
 only sees a 500 with a generic message.
 
+## Reports
+
+`localDayRange('2026-12-10')` gives the start and end of a trading day, local
+midnight to local midnight in the server's time zone, so a late dinner counts
+on the day it was eaten. `createReportRepository(db).ordersBetween(start, end)`
+reads the orders placed in that range with their lines, oldest first.
+
+`dailySummary(orders)` turns them into the day's numbers: paid orders, orders
+still open, items sold, sales and the average order. Sales are counted before
+service charge and tax, which are rounded once per bill and so can't be added
+up order by order.
+
+`bestSellers(orders, { limit })` ranks the dishes on paid orders by quantity
+sold, then by sales, then by name, and keeps the top ten unless told
+otherwise. A dish renamed during the day stays one row under its newest name.
+
+`ordersToCsv(orders)` exports orders with one row per line, ready for a
+spreadsheet or an accountant. Fields with commas, quotes or line breaks are
+quoted, and text that a spreadsheet would run as a formula, such as a guest
+note starting with `=`, is prefixed with `'` so it stays plain text.
+
+`npm run report` prints today's summary and top five dishes from
+`restaurant.db`. Name a day, another database or ask for the CSV instead:
+
+```
+npm run report -- 2026-12-10
+npm run report -- 2026-12-10 --db cafe.db
+npm run report -- 2026-12-10 --csv > orders-2026-12-10.csv
+```
+
 ## Money
 
 All prices are stored as whole cents so totals never pick up floating point
