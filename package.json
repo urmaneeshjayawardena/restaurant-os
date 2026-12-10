@@ -10,7 +10,8 @@
   "scripts": {
     "test": "node --test",
     "start": "node scripts/server.js",
-    "seed": "node scripts/seed.js"
+    "seed": "node scripts/seed.js",
+    "report": "node scripts/report.js"
   },
   "license": "MIT"
 }

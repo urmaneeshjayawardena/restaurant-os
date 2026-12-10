@@ -106,3 +106,32 @@ function csvField(value) {
   if (typeof value === 'string' && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
   return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
+
+export function formatLocalDay(date) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+// Whole cents in, "1,234.50" out, without going through floating point.
+export function formatCents(cents) {
+  const whole = Math.floor(cents / 100).toLocaleString('en-US');
+  return `${whole}.${String(cents % 100).padStart(2, '0')}`;
+}
+
+export function formatDailyReport(day, summary, sellers) {
+  const lines = [
+    `Sales for ${day}`,
+    `  paid orders: ${summary.paidOrders} (${summary.openOrders} still open)`,
+    `  items sold: ${summary.itemCount}`,
+    `  sales: ${formatCents(summary.salesCents)} before service charge and tax`,
+    `  average order: ${formatCents(summary.averageOrderCents)}`,
+    '',
+    'Best sellers',
+  ];
+
+  if (sellers.length === 0) lines.push('  none yet');
+  sellers.forEach((row, i) => {
+    lines.push(`  ${i + 1}. ${row.name} x${row.quantity} (${formatCents(row.salesCents)})`);
+  });
+  return lines.join('\n');
+}

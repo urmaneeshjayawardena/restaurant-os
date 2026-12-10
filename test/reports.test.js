@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bestSellers, dailySummary, localDayRange, ordersToCsv } from '../src/reports.js';
+import {
+  bestSellers,
+  dailySummary,
+  formatCents,
+  formatDailyReport,
+  formatLocalDay,
+  localDayRange,
+  ordersToCsv,
+} from '../src/reports.js';
 
 function order(status, lines) {
   return { tableNumber: 1, status, lines };
@@ -140,4 +148,39 @@ test('guest text that a spreadsheet would run as a formula is defused', () => {
 
 test('an empty day exports just the header', () => {
   assert.equal(ordersToCsv([]).split('\r\n').length, 2);
+});
+
+test('local days are written as YYYY-MM-DD', () => {
+  assert.equal(formatLocalDay(new Date(2026, 0, 5, 23, 59)), '2026-01-05');
+  assert.equal(formatLocalDay(localDayRange('2026-12-10').start), '2026-12-10');
+});
+
+test('cents are formatted with grouping and two decimals', () => {
+  assert.equal(formatCents(0), '0.00');
+  assert.equal(formatCents(5), '0.05');
+  assert.equal(formatCents(165050), '1,650.50');
+  assert.equal(formatCents(123456789), '1,234,567.89');
+});
+
+test('the daily report lists the summary and the best sellers', () => {
+  const orders = [order('paid', [tea(2), kottu(1)]), order('placed', [tea(1)])];
+
+  assert.equal(
+    formatDailyReport('2026-12-10', dailySummary(orders), bestSellers(orders)),
+    [
+      'Sales for 2026-12-10',
+      '  paid orders: 1 (1 still open)',
+      '  items sold: 3',
+      '  sales: 15.00 before service charge and tax',
+      '  average order: 15.00',
+      '',
+      'Best sellers',
+      '  1. Tea x2 (3.00)',
+      '  2. Kottu x1 (12.00)',
+    ].join('\n'),
+  );
+});
+
+test('a quiet day says there are no best sellers yet', () => {
+  assert.ok(formatDailyReport('2026-12-10', dailySummary([]), []).endsWith('Best sellers\n  none yet'));
 });

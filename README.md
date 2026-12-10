@@ -141,6 +141,15 @@ spreadsheet or an accountant. Fields with commas, quotes or line breaks are
 quoted, and text that a spreadsheet would run as a formula, such as a guest
 note starting with `=`, is prefixed with `'` so it stays plain text.
 
+`npm run report` prints today's summary and top five dishes from
+`restaurant.db`. Name a day, another database or ask for the CSV instead:
+
+```
+npm run report -- 2026-12-10
+npm run report -- 2026-12-10 --db cafe.db
+npm run report -- 2026-12-10 --csv > orders-2026-12-10.csv
+```
+
 ## Money
 
 All prices are stored as whole cents so totals never pick up floating point
